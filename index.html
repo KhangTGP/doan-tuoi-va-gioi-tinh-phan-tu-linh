@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>APP DỰ ĐOÁN TUỔI VÀ GIỚI TÍNH</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Source+Sans+3:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap"
+    rel="stylesheet"
+  />
+  <script defer src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js"></script>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --panel-bg: #ffffff;
+      --subtle-bg: #f9fafb;
+      --border: #e5e7eb;
+      --border-strong: #d1d5db;
+      --text: #1f2937;
+      --text-muted: #6b7280;
+      --orange-1: #fb923c;
+      --orange-2: #f97316;
+      --orange-hover: #ea580c;
+      --gray-btn: #f3f4f6;
+      --gray-btn-hover: #e5e7eb;
+      --label-bg: #f3f4f6;
+      --radius: 8px;
+      --shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Source Sans 3", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .gradio-container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 24px 20px 40px;
+    }
+
+    /* Header giống gr.Interface */
+    .header {
+      text-align: center;
+      margin-bottom: 18px;
+    }
+
+    .header h1 {
+      margin: 0 0 8px;
+      font-size: 1.75rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      color: #111827;
+    }
+
+    .header p {
+      margin: 0 auto;
+      max-width: 780px;
+      font-size: 1.02rem;
+      color: #374151;
+    }
+
+    .model-bar {
+      display: flex;
+      justify-content: center;
+      margin-top: 10px;
+    }
+
+    .model-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #bfdbfe;
+    }
+
+    .model-pill.ready {
+      background: #ecfdf5;
+      color: #047857;
+      border-color: #a7f3d0;
+    }
+
+    .model-pill.error {
+      background: #fef2f2;
+      color: #b91c1c;
+      border-color: #fecaca;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    /* Bố cục 2 cột giống Gradio */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+
+    .col {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* Block card kiểu Gradio */
+    .block {
+      position: relative;
+      background: var(--panel-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .block.processing {
+      border-color: var(--orange-2);
+    }
+
+    .block-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      position: absolute;
+      top: 0;
+      left: 0;
+      z-index: 3;
+      background: var(--label-bg);
+      color: #374151;
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-bottom-right-radius: 6px;
+      border-right: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .block-label svg {
+      width: 13px;
+      height: 13px;
+      stroke: currentColor;
+      opacity: 0.85;
+    }
+
+    .block-actions {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      z-index: 4;
+      display: none;
+      gap: 5px;
+    }
+
+    .block-actions.visible {
+      display: flex;
+    }
+
+    .icon-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: rgba(255, 255, 255, 0.92);
+      color: #374151;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      font-size: 1rem;
+      transition: background 0.15s;
+    }
+
+    .icon-btn:hover {
+      background: #f3f4f6;
+      color: #111827;
+    }
+
+    /* Vùng tải ảnh / xem ảnh */
+    .image-box {
+      min-height: 310px;
+      background: var(--subtle-bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 36px 16px 20px;
+      position: relative;
+    }
+
+    .dropzone {
+      width: 100%;
+      min-height: 250px;
+      border: 1.5px dashed var(--border-strong);
+      border-radius: 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 20px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .dropzone:hover,
+    .dropzone.dragover {
+      border-color: var(--orange-2);
+      background: #fff7ed;
+    }
+
+    .dropzone svg {
+      width: 34px;
+      height: 34px;
+      margin-bottom: 10px;
+      stroke: #9ca3af;
+    }
+
+    .dropzone strong {
+      color: #374151;
+      font-weight: 600;
+    }
+
+    .dropzone .sub {
+      font-size: 0.88rem;
+      margin-top: 2px;
+      color: #9ca3af;
+    }
+
+    #previewImg,
+    #outputCanvas {
+      max-width: 100%;
+      max-height: 460px;
+      width: auto;
+      height: auto;
+      border-radius: 4px;
+      display: none;
+    }
+
+    .empty-output {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #9ca3af;
+      gap: 6px;
+      min-height: 250px;
+    }
+
+    .empty-output svg {
+      width: 34px;
+      height: 34px;
+      stroke: #d1d5db;
+    }
+
+    /* Thanh tiến trình xử lý kiểu Gradio */
+    .timer-badge {
+      position: absolute;
+      top: 6px;
+      right: 8px;
+      z-index: 4;
+      font-size: 0.78rem;
+      color: var(--orange-hover);
+      background: #fff7ed;
+      border: 1px solid #fed7aa;
+      border-radius: 4px;
+      padding: 2px 7px;
+      font-variant-numeric: tabular-nums;
+      display: none;
+    }
+
+    .timer-badge.visible {
+      display: inline-block;
+    }
+
+    .progress-bar {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      height: 3px;
+      width: 100%;
+      background: linear-gradient(90deg, transparent, var(--orange-2), transparent);
+      background-size: 200% 100%;
+      animation: slide 1.2s infinite linear;
+      display: none;
+    }
+
+    .progress-bar.visible {
+      display: block;
+    }
+
+    @keyframes slide {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    /* Cặp nút Clear / Submit */
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .btn {
+      font-family: inherit;
+      font-size: 0.98rem;
+      font-weight: 600;
+      padding: 9px 16px;
+      border-radius: var(--radius);
+      cursor: pointer;
+      border: 1px solid var(--border-strong);
+      transition: background 0.15s, opacity 0.15s, transform 0.05s;
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .btn-secondary {
+      background: var(--gray-btn);
+      color: #1f2937;
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: var(--gray-btn-hover);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--orange-1), var(--orange-2));
+      color: #ffffff;
+      border-color: var(--orange-2);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: linear-gradient(135deg, var(--orange-2), var(--orange-hover));
+    }
+
+    /* Khung Markdown kết quả */
+    .markdown-box {
+      min-height: 112px;
+      padding: 38px 16px 16px;
+      background: #ffffff;
+      font-size: 0.98rem;
+      color: var(--text);
+    }
+
+    .markdown-box p {
+      margin: 0 0 10px;
+    }
+
+    .markdown-box p:last-child {
+      margin-bottom: 0;
+    }
+
+    .markdown-box em {
+      color: #4b5563;
+      font-size: 0.92rem;
+    }
+
+    .markdown-placeholder {
+      color: #9ca3af;
+      font-style: italic;
+      font-size: 0.93rem;
+    }
+
+    .footer {
+      text-align: center;
+      margin-top: 28px;
+      font-size: 0.84rem;
+      color: #9ca3af;
+    }
+
+    input[type="file"] {
+      display: none;
+    }
+
+    /* Responsive trên điện thoại */
+    @media (max-width: 768px) {
+      .gradio-container {
+        padding: 18px 12px 32px;
+      }
+      .header h1 {
+        font-size: 1.45rem;
+      }
+      .main-grid {
+        grid-template-columns: 1fr;
+      }
+      .image-box {
+        min-height: 250px;
+      }
+      .dropzone,
+      .empty-output {
+        min-height: 195px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="gradio-container">
+    <div class="header">
+      <h1>APP DỰ ĐOÁN TUỔI VÀ GIỚI TÍNH</h1>
+      <p>
+        Tải ảnh lên để mô hình AI (face-api) ước tính tuổi và dự đoán nhãn giới tính.
+        Có thể có sai số; không dùng kết quả để xác định danh tính hay bản dạng giới.
+      </p>
+      <div class="model-bar">
+        <span id="modelStatus" class="model-pill">
+          <span class="dot"></span>
+          Đang tải mô hình AI (lần đầu mất vài giây)...
+        </span>
+      </div>
+    </div>
+
+    <div class="main-grid">
+      <!-- Cột trái: Input + Buttons -->
+      <div class="col">
+        <div class="block" id="inputBlock">
+          <div class="block-label">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+              <circle cx="8.5" cy="8.5" r="1.5"></circle>
+              <polyline points="21 15 16 10 5 21"></polyline>
+            </svg>
+            Tải ảnh khuôn mặt lên
+          </div>
+
+          <div class="block-actions" id="inputActions">
+            <button type="button" class="icon-btn" id="removeImgBtn" title="Xóa ảnh">×</button>
+          </div>
+
+          <div class="image-box">
+            <div class="dropzone" id="dropzone">
+              <svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="17 8 12 3 7 8"></polyline>
+                <line x1="12" y1="3" x2="12" y2="15"></line>
+              </svg>
+              <div><strong>Thả ảnh vào đây</strong></div>
+              <div class="sub">- hoặc -</div>
+              <div><strong>Bấm để tải lên</strong> (hoặc dán Ctrl+V)</div>
+            </div>
+            <img id="previewImg" alt="Ảnh đã tải lên" />
+            <input type="file" id="imageInput" accept="image/*" />
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button type="button" class="btn btn-secondary" id="clearBtn">Clear</button>
+          <button type="button" class="btn btn-primary" id="submitBtn">Submit</button>
+        </div>
+      </div>
+
+      <!-- Cột phải: Output Image + Markdown Result -->
+      <div class="col">
+        <div class="block" id="outputImageBlock">
+          <div class="block-label">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+              <circle cx="8.5" cy="8.5" r="1.5"></circle>
+              <polyline points="21 15 16 10 5 21"></polyline>
+            </svg>
+            Ảnh kết quả — có khung khuôn mặt
+          </div>
+
+          <span class="timer-badge" id="timerBadge">0.0s</span>
+
+          <div class="block-actions" id="outputActions">
+            <button type="button" class="icon-btn" id="downloadBtn" title="Tải ảnh kết quả">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+            </button>
+          </div>
+
+          <div class="image-box">
+            <div class="empty-output" id="outputEmpty">
+              <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                <polyline points="21 15 16 10 5 21"></polyline>
+              </svg>
+            </div>
+            <canvas id="outputCanvas"></canvas>
+            <div class="progress-bar" id="imageProgress"></div>
+          </div>
+        </div>
+
+        <div class="block" id="outputTextBlock">
+          <div class="block-label">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+              <line x1="16" y1="13" x2="8" y2="13"></line>
+              <line x1="16" y1="17" x2="8" y2="17"></line>
+            </svg>
+            Kết quả dự đoán
+          </div>
+
+          <div class="markdown-box" id="resultBox">
+            <span class="markdown-placeholder">Kết quả sẽ hiển thị ở đây sau khi bạn bấm Submit.</span>
+          </div>
+          <div class="progress-bar" id="textProgress"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer">
+      Chạy trực tiếp trên trình duyệt bằng @vladmandic/face-api • Giao diện mô phỏng Gradio
+    </div>
+  </div>
+
+  <script>
+    const MODEL_URL = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model/";
+    const MAX_DIM = 1280;
+
+    const modelStatusEl = document.getElementById("modelStatus");
+    const dropzone = document.getElementById("dropzone");
+    const imageInput = document.getElementById("imageInput");
+    const previewImg = document.getElementById("previewImg");
+    const inputActions = document.getElementById("inputActions");
+    const removeImgBtn = document.getElementById("removeImgBtn");
+
+    const clearBtn = document.getElementById("clearBtn");
+    const submitBtn = document.getElementById("submitBtn");
+
+    const outputImageBlock = document.getElementById("outputImageBlock");
+    const outputTextBlock = document.getElementById("outputTextBlock");
+    const outputEmpty = document.getElementById("outputEmpty");
+    const outputCanvas = document.getElementById("outputCanvas");
+    const outputActions = document.getElementById("outputActions");
+    const downloadBtn = document.getElementById("downloadBtn");
+    const resultBox = document.getElementById("resultBox");
+    const timerBadge = document.getElementById("timerBadge");
+    const imageProgress = document.getElementById("imageProgress");
+    const textProgress = document.getElementById("textProgress");
+
+    let currentObjectUrl = null;
+    let hasImage = false;
+    let modelsReady = false;
+    let modelPromise = null;
+    let timerInterval = null;
+
+    function setModelStatus(state, text) {
+      modelStatusEl.className = "model-pill" + (state ? " " + state : "");
+      modelStatusEl.innerHTML = `<span class="dot"></span>`;
+      modelStatusEl.appendChild(document.createTextNode(text));
+    }
+
+    function ensureModelsLoaded() {
+      if (modelsReady) return Promise.resolve();
+      if (modelPromise) return modelPromise;
+
+      modelPromise = (async () => {
+        if (typeof faceapi === "undefined") {
+          throw new Error("Không tải được thư viện face-api từ CDN. Hãy kiểm tra kết nối mạng.");
+        }
+        await Promise.all([
+          faceapi.nets.ssdMobilenetv1.loadFromUri(MODEL_URL),
+          faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
+          faceapi.nets.ageGenderNet.loadFromUri(MODEL_URL)
+        ]);
+        modelsReady = true;
+        setModelStatus("ready", "Mô hình sẵn sàng — hãy tải ảnh và bấm Submit");
+      })().catch((err) => {
+        modelPromise = null;
+        setModelStatus("error", "Lỗi tải mô hình: " + (err.message || err));
+        throw err;
+      });
+
+      return modelPromise;
+    }
+
+    window.addEventListener("load", () => {
+      ensureModelsLoaded().catch(() => {});
+    });
+
+    function loadFile(file) {
+      if (!file || !file.type.startsWith("image/")) return;
+
+      if (currentObjectUrl) {
+        URL.revokeObjectURL(currentObjectUrl);
+      }
+
+      currentObjectUrl = URL.createObjectURL(file);
+      previewImg.onload = () => {
+        hasImage = true;
+        dropzone.style.display = "none";
+        previewImg.style.display = "block";
+        inputActions.classList.add("visible");
+      };
+      previewImg.onerror = () => {
+        hasImage = false;
+        showPlainMessage("Không đọc được file ảnh này. Vui lòng thử ảnh PNG hoặc JPG khác.");
+      };
+      previewImg.src = currentObjectUrl;
+    }
+
+    function clearOutput() {
+      outputCanvas.style.display = "none";
+      outputEmpty.style.display = "flex";
+      outputActions.classList.remove("visible");
+      const ctx = outputCanvas.getContext("2d");
+      ctx.clearRect(0, 0, outputCanvas.width, outputCanvas.height);
+      resultBox.innerHTML = `<span class="markdown-placeholder">Kết quả sẽ hiển thị ở đây sau khi bạn bấm Submit.</span>`;
+    }
+
+    function resetAll() {
+      if (currentObjectUrl) {
+        URL.revokeObjectURL(currentObjectUrl);
+        currentObjectUrl = null;
+      }
+      hasImage = false;
+      imageInput.value = "";
+      previewImg.removeAttribute("src");
+      previewImg.style.display = "none";
+      dropzone.style.display = "flex";
+      inputActions.classList.remove("visible");
+      clearOutput();
+    }
+
+    function showPlainMessage(text) {
+      resultBox.innerHTML = "";
+      const p = document.createElement("p");
+      p.textContent = text;
+      resultBox.appendChild(p);
+    }
+
+    function setProcessing(active) {
+      submitBtn.disabled = active;
+      clearBtn.disabled = active;
+      outputImageBlock.classList.toggle("processing", active);
+      outputTextBlock.classList.toggle("processing", active);
+      imageProgress.classList.toggle("visible", active);
+      textProgress.classList.toggle("visible", active);
+      timerBadge.classList.toggle("visible", active);
+
+      if (active) {
+        const start = performance.now();
+        timerBadge.textContent = "0.0s";
+        timerInterval = setInterval(() => {
+          const sec = (performance.now() - start) / 1000;
+          timerBadge.textContent = sec.toFixed(1) + "s";
+        }, 100);
+      } else if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+    }
+
+    function drawInputToCanvas() {
+      const natW = previewImg.naturalWidth;
+      const natH = previewImg.naturalHeight;
+      const scale = Math.min(1, MAX_DIM / Math.max(natW, natH));
+      const targetW = Math.max(1, Math.round(natW * scale));
+      const targetH = Math.max(1, Math.round(natH * scale));
+
+      outputCanvas.width = targetW;
+      outputCanvas.height = targetH;
+      const ctx = outputCanvas.getContext("2d");
+      ctx.drawImage(previewImg, 0, 0, targetW, targetH);
+      return { ctx, width: targetW, height: targetH };
+    }
+
+    async function analyzeImage() {
+      if (!hasImage || !previewImg.naturalWidth) {
+        clearOutput();
+        showPlainMessage("Vui lòng tải ảnh lên trước.");
+        return;
+      }
+
+      setProcessing(true);
+      showPlainMessage(
+        modelsReady ? "Đang phân tích khuôn mặt..." : "Đang tải mô hình AI và phân tích ảnh..."
+      );
+
+      let width = 0;
+      let height = 0;
+
+      try {
+        await ensureModelsLoaded();
+
+        const canvasInfo = drawInputToCanvas();
+        const ctx = canvasInfo.ctx;
+        width = canvasInfo.width;
+        height = canvasInfo.height;
+
+        outputEmpty.style.display = "none";
+        outputCanvas.style.display = "block";
+        outputActions.classList.add("visible");
+
+        const detections = await faceapi
+          .detectAllFaces(outputCanvas, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.45 }))
+          .withFaceLandmarks()
+          .withAgeAndGender();
+
+        if (!detections || detections.length === 0) {
+          showPlainMessage("Không tìm thấy khuôn mặt trong ảnh. Vui lòng thử ảnh khác, rõ mặt và đủ sáng.");
+          return;
+        }
+
+        // Sắp xếp khuôn mặt từ trái sang phải cho dễ đọc
+        detections.sort((a, b) => a.detection.box.x - b.detection.box.x);
+
+        const descriptions = [];
+        const lineWidth = Math.max(4, Math.round(Math.min(width, height) / 150));
+        const fontSize = Math.min(36, Math.max(16, Math.round(width / 42)));
+
+        detections.forEach((face) => {
+          const box = face.detection.box;
+          const x = Math.max(0, Math.round(box.x));
+          const y = Math.max(0, Math.round(box.y));
+          const w = Math.round(box.width);
+          const h = Math.round(box.height);
+
+          if (w <= 0 || h <= 0) return;
+
+          const index = descriptions.length + 1;
+          const age = Number.isFinite(face.age) ? Math.round(face.age) : "Không rõ";
+
+          const genderRaw = String(face.gender || "Unknown").toLowerCase();
+          const predictedGender = genderRaw === "male" ? "Man" : genderRaw === "female" ? "Woman" : String(face.gender || "Unknown");
+          const genderVn =
+            genderRaw === "female"
+              ? "Nữ (mô hình dự đoán)"
+              : genderRaw === "male"
+              ? "Nam (mô hình dự đoán)"
+              : predictedGender;
+
+          let confidenceText = "không có dữ liệu";
+          if (typeof face.genderProbability === "number" && Number.isFinite(face.genderProbability)) {
+            let conf = face.genderProbability;
+            if (conf <= 1) conf *= 100;
+            confidenceText = `${conf.toFixed(1)}%`;
+          }
+
+          // Vẽ khung lime quanh khuôn mặt (giống bản Python)
+          ctx.strokeStyle = "lime";
+          ctx.lineWidth = lineWidth;
+          ctx.strokeRect(x, y, w, h);
+
+          // Nhãn trên ảnh không dấu, nền đen chữ trắng (giống bản Python)
+          const label = `Age: ${age} | Gender: ${predictedGender} (${confidenceText})`;
+          ctx.font = `600 ${fontSize}px "DejaVu Sans", Arial, sans-serif`;
+          ctx.textBaseline = "top";
+
+          const padX = Math.max(4, Math.round(fontSize * 0.3));
+          const padY = Math.max(3, Math.round(fontSize * 0.2));
+          const metrics = ctx.measureText(label);
+          const boxW = Math.ceil(metrics.width) + padX * 2;
+          const boxH = fontSize + padY * 2;
+          const labelX = Math.max(0, Math.min(x, width - boxW));
+          const labelY = Math.max(0, y - boxH - 2);
+
+          ctx.fillStyle = "black";
+          ctx.fillRect(labelX, labelY, boxW, boxH);
+          ctx.fillStyle = "white";
+          ctx.fillText(label, labelX + padX, labelY + padY);
+
+          descriptions.push({ index, age, genderVn, confidenceText });
+        });
+
+        if (descriptions.length === 0) {
+          showPlainMessage("Không tìm thấy khuôn mặt phù hợp trong ảnh. Hãy thử ảnh rõ mặt hơn.");
+          return;
+        }
+
+        // Render Markdown kết quả y hệt bản .ipynb
+        resultBox.innerHTML = "";
+        descriptions.forEach((d) => {
+          const p = document.createElement("p");
+          p.innerHTML =
+            `<strong>Khuôn mặt ${d.index}:</strong> Tuổi ước tính <strong>${d.age}</strong>; ` +
+            `nhãn giới tính mô hình dự đoán: <strong>${d.genderVn}</strong>; ` +
+            `độ tin cậy của nhãn giới tính: <strong>${d.confidenceText}</strong>.`;
+          resultBox.appendChild(p);
+        });
+
+        const note = document.createElement("p");
+        note.innerHTML =
+          `<em>Lưu ý: Đây chỉ là dự đoán tự động từ hình ảnh, có thể sai. ` +
+          `Tuổi là giá trị ước tính; phần trăm hiển thị là độ tin cậy của nhãn ` +
+          `giới tính do mô hình đưa ra, không phải độ chính xác được bảo đảm. ` +
+          `Nhãn mô hình không xác định bản dạng giới của một người.</em>`;
+        resultBox.appendChild(note);
+      } catch (err) {
+        const errName = err && err.name ? err.name : "Error";
+        const errMsg = String(err && err.message ? err.message : err).slice(0, 250);
+        showPlainMessage(`Đã xảy ra lỗi: ${errName}: ${errMsg}`);
+      } finally {
+        setProcessing(false);
+      }
+    }
+
+    // Gắn sự kiện tương tác
+    dropzone.addEventListener("click", () => imageInput.click());
+    imageInput.addEventListener("change", (e) => {
+      if (e.target.files && e.target.files[0]) loadFile(e.target.files[0]);
+    });
+
+    ["dragenter", "dragover"].forEach((evtName) => {
+      dropzone.addEventListener(evtName, (e) => {
+        e.preventDefault();
+        dropzone.classList.add("dragover");
+      });
+    });
+
+    ["dragleave", "drop"].forEach((evtName) => {
+      dropzone.addEventListener(evtName, (e) => {
+        e.preventDefault();
+        dropzone.classList.remove("dragover");
+      });
+    });
+
+    dropzone.addEventListener("drop", (e) => {
+      const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (file) loadFile(file);
+    });
+
+    window.addEventListener("paste", (e) => {
+      const items = e.clipboardData && e.clipboardData.items;
+      if (!items) return;
+      for (const item of items) {
+        if (item.type.startsWith("image/")) {
+          loadFile(item.getAsFile());
+          break;
+        }
+      }
+    });
+
+    removeImgBtn.addEventListener("click", resetAll);
+    clearBtn.addEventListener("click", resetAll);
+    submitBtn.addEventListener("click", analyzeImage);
+
+    downloadBtn.addEventListener("click", () => {
+      const link = document.createElement("a");
+      link.download = "ket-qua-tuoi-gioi-tinh.png";
+      link.href = outputCanvas.toDataURL("image/png");
+      link.click();
+    });
+  </script>
+</body>
+</html>
